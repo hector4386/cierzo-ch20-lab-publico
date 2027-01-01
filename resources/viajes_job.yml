@@ -1,0 +1,28 @@
+resources:
+  jobs:
+    viajes_job:
+      name: cierzo_ch20_viajes
+      environments:
+        - environment_key: entorno
+          spec:
+            environment_version: ${var.env_version}
+            dependencies:
+              - ../dist/*.whl
+      tasks:
+        - task_key: transformar
+          environment_key: entorno
+          python_wheel_task:
+            package_name: cierzo_ch20
+            entry_point: transformar
+            named_parameters:
+              catalogo: ${var.catalogo}
+        # Tarea puerta: ultima hoja del grafo. Si la tabla no es la esperada, el job falla.
+        - task_key: puerta
+          depends_on:
+            - task_key: transformar
+          environment_key: entorno
+          python_wheel_task:
+            package_name: cierzo_ch20
+            entry_point: verificar
+            named_parameters:
+              catalogo: ${var.catalogo}

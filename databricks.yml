@@ -1,0 +1,47 @@
+# Laboratorio del capitulo 20: un proyecto, dos targets, dos catalogos.
+# Antes de usarlo, sustituye los marcadores de la URL del workspace y del correo (paso 0).
+bundle:
+  name: cierzo_ch20
+  databricks_cli_version: ">= 1.33.0, < 2.0.0"
+include:
+  - resources/*.yml
+sync:
+  exclude:
+    - .github/**
+    - notebooks/**
+    - tests/**
+artifacts:
+  cierzo_ch20_whl:
+    type: whl
+    path: .
+    build: python setup.py bdist_wheel
+variables:
+  catalogo:
+    description: Catalogo de trabajo del entorno (lo fija cada target)
+  env_version:
+    description: environment_version del job serverless
+    default: "4"
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-c086bf83-d9ce.cloud.databricks.com
+    presets:
+      artifacts_dynamic_version: true
+    variables:
+      catalogo: cierzo_ch20_dev
+  prod:
+    mode: production
+    git:
+      branch: main
+    workspace:
+      host: https://dbc-c086bf83-d9ce.cloud.databricks.com
+      root_path: /Workspace/Users/hector.moreno@bluetab.net/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalogo: cierzo_ch20_pro
+    run_as:
+      user_name: hector.moreno@bluetab.net
+    permissions:
+      - user_name: hector.moreno@bluetab.net
+        level: CAN_MANAGE

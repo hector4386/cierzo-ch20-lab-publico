@@ -1,0 +1,7 @@
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+addopts = "--strict-markers"
+markers = [
+    "unit: pruebas sin Spark ni workspace",
+    "integration: pruebas con Spark via Databricks Connect",
+]
