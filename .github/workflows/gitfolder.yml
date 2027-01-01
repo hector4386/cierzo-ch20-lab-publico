@@ -1,0 +1,26 @@
+name: Actualizar el Git folder de produccion
+on:
+  push:
+    branches:
+      - main
+concurrency: gitfolder_produccion
+permissions:
+  contents: read
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_DEV }}
+    steps:
+      - uses: databricks/setup-cli@v1.33.0
+      - run: databricks -v
+      - name: Comprobar que la ruta es un Git folder
+        run: databricks workspace get-status /Workspace/cierzo_ch20_gitprod -o json | jq -e '.directory_info.is_git_folder == true'
+      - name: Traer la ultima version de main
+        run: databricks repos update /Workspace/cierzo_ch20_gitprod --branch main
+      - name: Comprobar que el Git folder esta en el commit fusionado
+        run: |
+          head=$(databricks repos get /Workspace/cierzo_ch20_gitprod -o json | jq -r .head_commit_id)
+          echo "head=$head GITHUB_SHA=$GITHUB_SHA"
+          test "$head" = "$GITHUB_SHA"
