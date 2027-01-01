@@ -23,7 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
-      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_DEV }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
       DATABRICKS_SERVERLESS_COMPUTE_ID: auto
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +35,7 @@ jobs:
       - run: python -m pytest tests/integration -v
       - uses: databricks/setup-cli@v1.33.0
       - run: databricks -v
+      - run: databricks auth describe | grep -E 'User:|Authenticated with'      
       - run: databricks bundle validate -t dev
       - run: databricks bundle deploy -t dev
       - run: databricks bundle run -t dev viajes_job
