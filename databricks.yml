@@ -8,6 +8,7 @@ include:
 sync:
   exclude:
     - .github/**
+    - ci/**
     - notebooks/**
     - tests/**
 artifacts:
