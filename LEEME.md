@@ -17,4 +17,5 @@ Un proyecto Python empaquetado como wheel y descrito con un bundle de dos target
 
 Sustituye en `databricks.yml` la URL del workspace y tu correo (paso 0 del laboratorio).
 El entorno virtual de Python va fuera de esta carpeta.
+
 Cambio para probar la actualizacion manual del Git folder.
