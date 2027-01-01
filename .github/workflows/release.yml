@@ -1,0 +1,70 @@
+name: Production release
+on:
+  push:
+    branches:
+      - main
+concurrency:
+  group: prod_environment
+  queue: max
+permissions:
+  contents: read
+jobs:
+  plan:
+    name: Validate and plan prod
+    runs-on: ubuntu-latest
+    environment: prod-plan
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install setuptools wheel
+      - uses: databricks/setup-cli@v1.33.0
+      - run: databricks -v
+      - run: databricks bundle validate -t prod
+      - name: Plan (texto para el revisor, JSON para aplicar)
+        run: |
+          mkdir -p "$RUNNER_TEMP/plan"
+          databricks bundle plan -t prod
+          databricks bundle plan -t prod -o json > "$RUNNER_TEMP/plan/plan.json"
+      - name: Revision automatica del plan
+        run: python ci/revisar_plan.py "$RUNNER_TEMP/plan/plan.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan-prod
+          path: ${{ runner.temp }}/plan/plan.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-prod
+          path: dist/*.whl
+  apply:
+    name: Apply the approved plan and verify
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: prod
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@v1.33.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan-prod
+          path: ${{ runner.temp }}/plan
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheel-prod
+          path: dist
+      - name: Comprobar que estan el plan y el wheel
+        run: ls -l dist "$RUNNER_TEMP/plan"
+      - run: databricks bundle deploy -t prod --plan "$RUNNER_TEMP/plan/plan.json"
+      - name: Ejecutar y comprobar que escribio en produccion
+        shell: bash
+        run: |
+          set -o pipefail
+          databricks bundle run -t prod viajes_job | tee "$RUNNER_TEMP/run.log"
+          grep -q 'cierzo_ch20_pro.silver.viajes_demo' "$RUNNER_TEMP/run.log"

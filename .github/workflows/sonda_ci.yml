@@ -1,0 +1,46 @@
+name: Sonda cap20
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  sin-entorno:
+    runs-on: ubuntu-latest
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN_DEV }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@v1.33.0
+      - name: Rama y bundle.git
+        run: |
+          echo "evento=$GITHUB_EVENT_NAME ref=$GITHUB_REF rama=[$(git branch --show-current)] head=$(git rev-parse --short HEAD)"
+          databricks bundle validate -t prod -o json | jq -c '.bundle.git'
+      - name: Claims del token OIDC
+        run: |
+          tok=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sonda-cap20" | jq -r .value)
+          python3 -c "import sys,json,base64; p=sys.argv[1].split('.')[1]; p+='='*(-len(p)%4); c=json.loads(base64.urlsafe_b64decode(p)); print(json.dumps({k: c.get(k) for k in ('sub','environment','ref','repository','repository_id','repository_owner_id')}))" "$tok"
+  con-entorno:
+    runs-on: ubuntu-latest
+    environment: prod-plan
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@v1.33.0
+      - name: Rama, bundle.git y comprobacion de rama de plan
+        run: |
+          echo "evento=$GITHUB_EVENT_NAME ref=$GITHUB_REF rama=[$(git branch --show-current)]"
+          databricks bundle validate -t prod -o json | jq -c '.bundle.git'
+          databricks bundle plan -t prod > /dev/null; echo "plan prod rc=$?"
+      - name: Claims del token OIDC
+        run: |
+          tok=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sonda-cap20" | jq -r .value)
+          python3 -c "import sys,json,base64; p=sys.argv[1].split('.')[1]; p+='='*(-len(p)%4); c=json.loads(base64.urlsafe_b64decode(p)); print(json.dumps({k: c.get(k) for k in ('sub','environment','ref','repository','repository_id','repository_owner_id')}))" "$tok"
